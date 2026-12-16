@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>齐浩林的房间</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"></div>
+<header><h1 id="name"></h1><p id="role"></p></header>
+<button id="toggle" class="pill" type="button">文字版</button>
+<button id="back" class="pill" type="button" hidden>← 回到房间</button>
+<nav id="nav" aria-label="快速前往">
+  <button class="pill" type="button" data-go="home">全屋</button>
+  <button class="pill" type="button" data-go="desk">书桌</button>
+  <button class="pill" type="button" data-go="tv">影音</button>
+  <button class="pill" type="button" data-go="records">唱片</button>
+  <button class="pill" type="button" data-go="collect">收藏柜</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="pill" type="button" data-go="works">作品</button>
+  <button class="pill" type="button" data-go="about">关于我</button>
+  <button class="pill" type="button" data-go="mac">终端</button>
+  <button class="pill" type="button" data-go="ipad">天气</button>
+</nav>
+<div id="hint">拖动环顾 · WASD / 方向键 / 滚轮走动 · 点地板走过去 · 东西都可以点</div>
+<div id="np" role="status" hidden><i></i><span><b></b><small></small></span><button type="button" data-np="pause">暂停</button><button type="button" data-np="next">下一首</button><button type="button" data-np="stop">停止</button></div>
+<div id="tip" hidden></div>
+<div id="toast" role="status"></div>
+<div id="screen"></div>
+<aside id="shelf" hidden><h2>书架 · 我写的文章</h2><ul id="articles"></ul></aside>
+<main id="list"></main>
+<div id="loading" aria-busy="true">
+  <div class="ld">
+    <div class="ld-head"><span>正在布置房间</span><span id="ld-pct">0%</span></div>
+    <div class="ld-bar" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100"><i id="ld-fill"></i></div>
+    <ol id="ld-log"><li><span>载入 3D 引擎 three.js</span><b>…</b></li></ol>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+// Shared helpers (room.js uses them too) + the text version: the page stays readable even when 3D won't run
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function pad2(i) { return String(i + 1).padStart(2, '0'); }
+function contactHTML() {
+  const c = SITE.contact, out = [];
+  if (c.email) out.push(`<p>邮箱：<a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>`);
+  if (c.github) out.push(`<p>GitHub：<a href="${esc(c.github)}" target="_blank" rel="noopener">${esc(c.github)}</a></p>`);
+  if (c.wechat) out.push(`<p>微信：${esc(c.wechat)}</p>`);
+  return out.join('') || '<p>（在 data.js 里填联系方式）</p>';
+}
+function linkOrText(title, link) { return link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title); }
+
+document.getElementById('name').textContent = SITE.name;
+document.getElementById('role').textContent = SITE.role;
+document.getElementById('articles').innerHTML = SITE.articles.map(a => `<li>${linkOrText(a.title, a.link)}<small>${esc(a.date)}</small></li>`).join('') || '<li>还没写</li>';
+document.getElementById('list').innerHTML = `
+  <section><h2>关于我</h2><p>${esc(SITE.bio)}</p><p class="tags">${SITE.skills.map(s => `<span>${esc(s)}</span>`).join('')}</p></section>
+  <section><h2>作品</h2>${SITE.works.map((w, i) => `<article><h3><span class="num">${pad2(i)}</span>${linkOrText(w.title, w.link)}</h3><small>${esc(w.tag)}</small><p>${esc(w.desc)}</p></article>`).join('')}</section>
+  <section><h2>AI 视频</h2>${(SITE.videos || []).map(v => `<article><h3>${linkOrText(v.title, v.src)}</h3><p>${esc(v.desc)}</p></article>`).join('')}${SITE.douyin ? `<p>抖音 ${esc(SITE.douyin.handle)} · 粉丝 ${esc(SITE.douyin.followers)}</p>` : ''}</section>
+  <section><h2>经历</h2><ul class="tl">${SITE.timeline.map(t => `<li><b>${esc(t.year)}</b>${esc(t.text)}</li>`).join('')}</ul></section>
+  <section><h2>文章</h2><ul class="tl">${SITE.articles.map(a => `<li><b>${esc(a.date)}</b>${linkOrText(a.title, a.link)}</li>`).join('')}</ul></section>
+  <section><h2>联系</h2>${contactHTML()}</section>
+  <section class="credits"><h2>素材来源</h2><p>窗外白天：<a href="https://commons.wikimedia.org/wiki/File:Panorama_of_Lujiazui_Area_and_the_Bund.JPG" target="_blank" rel="noopener">Panorama of Lujiazui Area and the Bund</a>，そらみみ (Soramimi) 摄，CC BY-SA 4.0（本站裁切并做了天空遮罩）。<br>窗外夜景、材质与模型：Poly Haven，CC0。</p></section>`;
+
+const toggle = document.getElementById('toggle');
+toggle.onclick = () => { toggle.textContent = document.body.classList.toggle('text') ? '回到房间' : '文字版'; };
+// Fall back to the text version when 3D can't run: immediately without WebGL, or if the CDN hasn't loaded after 15s
+const fallback = () => { if (!window.__3d) { document.body.classList.add('text'); toggle.hidden = true; } };
+if (!document.createElement('canvas').getContext('webgl2')) fallback();
+setTimeout(fallback, 15000);
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="room.js"></script>
+</body>
+</html>
