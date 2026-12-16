@@ -61,21 +61,8 @@ const NAMES = {
   potted_plant_02: '落地盆栽', night: '外滩夜景全景', night_hi: '陆家嘴高清夜景', day: '白天天际线', day_mask: '天空遮罩',
 };
 const VERB = { tex: '铺设材质', models: '组装', sky: '加载窗外' };
-const ldLog = $('ld-log'), groups = new Map();
-function logLine(text) {
-  const li = document.createElement('li');
-  li.innerHTML = '<span></span><b>…</b>';
-  li.firstChild.textContent = text;
-  ldLog.appendChild(li);
-  while (ldLog.children.length > 12) ldLog.firstChild.remove();
-  return (st = 'ok') => { li.lastChild.textContent = st === 'ok' ? '完毕' : '失败'; li.lastChild.className = st; };
-}
-function setProgress(f) {
-  const pct = Math.round(Math.min(1, f) * 100);
-  $('ld-pct').textContent = `${pct}%`;
-  $('ld-fill').style.width = `${pct}%`;
-  document.querySelector('.ld-bar').setAttribute('aria-valuenow', pct);
-}
+// The loading screen itself lives in loader.js (it starts before three.js arrives); here we feed it the real progress
+const { log: logLine } = window.LOADER, setProgress = f => window.LOADER.progress(f), groups = new Map();
 const groupOf = url => { const m = String(url).match(/assets\/(tex|models|sky)\/([^/.]+)/); return m && { key: m[2], text: `${VERB[m[1]]} · ${NAMES[m[2]] || m[2]}` }; };
 const itemStart = manager.itemStart.bind(manager), itemEnd = manager.itemEnd.bind(manager), itemError = manager.itemError.bind(manager);
 const onItem = (url, d, fail) => {
@@ -85,20 +72,14 @@ const onItem = (url, d, fail) => {
   const e = groups.get(g.key);
   e.n += d;
   if (fail) e.done('err');
-  else if (e.n === 0) e.done();
+  else if (e.n === 0) { e.done(); window.LOADER.part(g.key); }  // its outline draws itself on the blueprint
 };
 manager.itemStart = url => { onItem(url, 1); itemStart(url); };
 manager.itemEnd = url => { onItem(url, -1); itemEnd(url); };
 manager.itemError = url => { onItem(url, 0, true); itemError(url); };
 manager.onProgress = (_, done, total) => setProgress((done / total) * 0.85);
-manager.onLoad = () => warmUp().then(() => {
-  setProgress(1);
-  logLine('房间就绪')();
-  document.querySelector('.ld-head span').textContent = '布置完成';
-  setTimeout(() => { $('loading').classList.add('done'); $('loading').removeAttribute('aria-busy'); }, 500);
-});
-document.querySelector('#ld-log b').textContent = '完毕';  // three.js loaded: this module is running
-document.querySelector('#ld-log b').className = 'ok';
+manager.onLoad = () => warmUp().then(() => { logLine('房间就绪')(); window.LOADER.finish(); });
+window.LOADER.engineReady();  // three.js loaded: this module is running
 const texLoader = new THREE.TextureLoader(manager);
 const gltfLoader = new GLTFLoader(manager);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();

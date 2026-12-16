@@ -32,11 +32,19 @@
 <main id="list"></main>
 <div id="loading" aria-busy="true">
   <div class="ld">
-    <div class="ld-head"><span>正在布置房间</span><span id="ld-pct">0%</span></div>
-    <div class="ld-bar" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100"><i id="ld-fill"></i></div>
-    <ol id="ld-log"><li><span>载入 3D 引擎 three.js</span><b>…</b></li></ol>
+    <svg id="ld-plan" aria-hidden="true"></svg>
+    <div class="ld-side">
+      <div class="ld-head"><span id="ld-title">正在布置房间</span><span class="ld-num"><span id="ld-pct">00</span><small>%</small></span></div>
+      <div class="ld-bar" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100"><i id="ld-fill"></i></div>
+      <div id="ld-stat">已下载 0.0 MB</div>
+      <ol id="ld-log"></ol>
+      <p class="ld-note">首次打开需要下载约 58 MB 的模型与贴图，网速一般时可能要几十秒，请耐心等待；之后再打开会快很多。</p>
+      <p id="ld-slow" hidden>网络有点慢，还在加载中，房间马上就好…</p>
+      <p class="ld-tip"><b>小提示</b><span id="ld-tip"></span></p>
+    </div>
   </div>
 </div>
+<script src="loader.js"></script>
 
 <script src="data.js"></script>
 <script>
