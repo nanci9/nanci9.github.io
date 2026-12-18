@@ -81,6 +81,16 @@ manager.onProgress = (_, done, total) => setProgress((done / total) * 0.85);
 manager.onLoad = () => warmUp().then(() => { logLine('房间就绪')(); window.LOADER.finish(); });
 window.LOADER.engineReady();  // three.js loaded: this module is running
 const texLoader = new THREE.TextureLoader(manager);
+// Big images on GitHub Pages sometimes fail mid-download (the window then showed only the sky mask: a grey skyline).
+// Retry up to twice, straight from the error callback so the manager never sees a moment with nothing pending.
+const rawLoad = texLoader.load.bind(texLoader);
+texLoader.load = (url, onLoad, onProgress, onError) => {
+  const tex = new THREE.Texture();
+  const attempt = n => rawLoad(n ? `${url}?retry=${n}` : url, t => { tex.image = t.image; tex.needsUpdate = true; onLoad?.(tex); }, onProgress,
+    e => (n < 2 ? attempt(n + 1) : onError?.(e)));
+  attempt(0);
+  return tex;
+};
 const gltfLoader = new GLTFLoader(manager);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 function pbr(name, repeat, extra = {}) {
@@ -953,6 +963,25 @@ view.baseFov = view.tfov = camera.fov;
 
 onChange(() => screens.mac.redraw());
 
+// Time of day bar (top right): live / day / dusk / night, gliding there instead of jumping
+const timeBtns = [...document.querySelectorAll('#timebar [data-t]')];
+let timeTween = null;
+function markTime() {
+  const cur = timeTween ? timeTween.key : state.follow ? 'live' : (timeBtns.find(b => b.dataset.t !== 'live' && Math.abs(+b.dataset.t - state.hour) < 0.3)?.dataset.t ?? '');
+  for (const b of timeBtns) b.setAttribute('aria-pressed', b.dataset.t === cur);
+}
+function goTime(key) {
+  const to = key === 'live' ? nowHour() : +key;
+  timeTween = { key, from: state.hour, to, t: 0 };
+  state.follow = false;
+  state.ceil = to < 7 || to > 17.5;  // lights on for dusk and night
+  markTime();
+  changed();
+}
+timeBtns.forEach(b => { b.onclick = () => goTime(b.dataset.t); });
+onChange(markTime);
+markTime();
+
 // ================= Per frame =================
 const clock = new THREE.Clock();
 const WHITE = new C(1, 1, 1);
@@ -1048,6 +1077,12 @@ function update(dt, t) {
   mHand.rotation.z = -((n.getMinutes() + sec / 60) / 60) * Math.PI * 2;
   hHand.rotation.z = -(((n.getHours() % 12) + n.getMinutes() / 60) / 12) * Math.PI * 2;
 
+  if (timeTween) {
+    const tw = timeTween;
+    tw.t = Math.min(1, tw.t + dt / (reduce ? 0.01 : 2.4));
+    state.hour = tw.from + (tw.to - tw.from) * ease(tw.t);  // the sky and lights read state.hour every frame
+    if (tw.t === 1) { timeTween = null; if (tw.key === 'live') followClock(); else changed(); }
+  }
   uiTimer -= dt;
   if (uiTimer < 0) {
     uiTimer = 0.5;

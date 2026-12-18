@@ -16,6 +16,13 @@ header p { margin:4px 0 0; font-size:14px; opacity:.85 }
   background:rgba(255,250,243,.85); backdrop-filter:blur(8px); box-shadow:0 2px 12px rgba(0,0,0,.15) }
 .pill:hover { background:#fff }
 #toggle { position:fixed; right:20px; top:18px; z-index:6 }
+#timebar { position:fixed; right:104px; top:18px; z-index:6; display:flex; padding:3px; gap:2px; border-radius:999px;
+  background:rgba(255,250,243,.85); backdrop-filter:blur(8px); box-shadow:0 2px 12px rgba(0,0,0,.15) }
+#timebar button { font:inherit; font-size:13px; border:0; border-radius:999px; padding:5px 12px; cursor:pointer; background:none; color:var(--ink); transition:background .2s, color .2s }
+#timebar button:hover { background:rgba(0,0,0,.06) }
+#timebar button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
+body.focus #timebar, body.text #timebar { display:none }
+@media (max-width:560px) { #timebar { top:62px; right:20px } #timebar button { padding:5px 9px } }
 #back { position:fixed; left:20px; top:18px; z-index:6 }
 #nav { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); display:flex; flex-wrap:wrap; justify-content:center;
   gap:8px; width:max-content; max-width:calc(100% - 24px) }
